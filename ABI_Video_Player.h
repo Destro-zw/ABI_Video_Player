@@ -2,6 +2,7 @@
 
 #include <windows.h>
 #include <atomic>
+#include <mutex>
 
 #include "ABI_Video_Renderer.h"
 
@@ -54,6 +55,7 @@ public:
 
 private:
     std::atomic<bool> vlcdone;
+    std::mutex playMutex;
     libvlc_instance_t* libvlc;
     libvlc_media_t* m;
     libvlc_media_player_t* mp;

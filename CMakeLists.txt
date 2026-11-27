@@ -88,6 +88,10 @@ if(ABI_VIDEO_RENDERER_OPENGL AND NOT TARGET glad_gl_core_43)
 endif()
 
 # Prebuilt libVLC binaries for Windows.
+if(NOT CMAKE_SIZEOF_VOID_P EQUAL 4)
+    message(FATAL_ERROR "The bundled libVLC 3.0.20 SDK is 32-bit. Configure ABI_Video_Player as Win32/x86.")
+endif()
+
 FetchContent_Declare(
     libvlc_bin
     URL https://download.videolan.org/pub/videolan/vlc/3.0.20/win32/vlc-3.0.20-win32.7z

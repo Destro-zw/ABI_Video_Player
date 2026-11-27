@@ -13,6 +13,7 @@ provided: DirectX 9 and OpenGL.
 ## Requirements
 
 - Windows
+- 32-bit (x86) builds; the bundled libVLC SDK is currently Win32
 - A C++17 compiler (tested with MSVC / Visual Studio)
 - CMake 3.15+ to build
 - Python 3 with the `glad2` package, only when the OpenGL renderer is enabled
@@ -84,7 +85,7 @@ FetchContent_MakeAvailable(ABI_Video_Player)
 set(ABI_VIDEO_ZIP_PACKAGE ON CACHE BOOL "" FORCE)
 ```
 
-**Optional .dll build** (WIP):
+**Optional .dll build**:
 ```cmake
 set(ABI_VIDEO_AS_DLL ON CACHE BOOL "" FORCE)
 ```

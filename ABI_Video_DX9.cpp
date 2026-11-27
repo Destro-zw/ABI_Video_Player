@@ -191,7 +191,7 @@ void DX9VideoRenderer::RenderFrame(VideoContext* ctx, bool canResetDevice)
     }
 
     D3DLOCKED_RECT locked;
-    hr = m_surface->LockRect(&locked, nullptr, D3DLOCK_DISCARD);
+    hr = m_surface->LockRect(&locked, nullptr, 0);
     if (SUCCEEDED(hr)) {
         const int pitch = locked.Pitch;
         const int rowBytes = ctx->width * 4;
@@ -203,7 +203,7 @@ void DX9VideoRenderer::RenderFrame(VideoContext* ctx, bool canResetDevice)
                 dst[x * 4 + 0] = src[x * 4 + 2]; // B
                 dst[x * 4 + 1] = src[x * 4 + 1]; // G
                 dst[x * 4 + 2] = src[x * 4 + 0]; // R
-                dst[x * 4 + 3] = 0xFF;           // A
+                dst[x * 4 + 3] = src[x * 4 + 3]; // A
             }
         }
         m_surface->UnlockRect();

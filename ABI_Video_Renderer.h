@@ -17,6 +17,7 @@ struct VideoContext {
     int aspectH;                    // Aspect ratio height (0 = stretch)
     LONG frameReady;                // Frame ready signal (external device)
     LONG resizing;                  // Window is being resized (accessed via Interlocked*)
+    LONG stopRequested;             // Set when the owned video window is closed
 };
 
 class IVideoRenderer {

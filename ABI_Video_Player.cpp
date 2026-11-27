@@ -6,6 +6,7 @@
 #include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
+#include <new>
 
 static void DebugPrint(const char* format, ...)
 {
@@ -28,6 +29,10 @@ static LRESULT CALLBACK VideoWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM 
 {
     VideoContext* ctx = (VideoContext*)GetWindowLongPtrW(hwnd, GWLP_USERDATA);
     if (ctx) {
+        if (msg == WM_CLOSE) {
+            InterlockedExchange(&ctx->stopRequested, 1);
+            return 0;
+        }
         if (msg == WM_SIZE) {
             EnterCriticalSection(&ctx->cs);
             ctx->needsReset = true;
@@ -143,6 +148,16 @@ VLC_VIDEO::VLC_VIDEO()
 
 VLC_VIDEO::~VLC_VIDEO()
 {
+    vlcdone = true;
+    if (mp) {
+        libvlc_media_player_stop(mp);
+        libvlc_media_player_release(mp);
+        mp = nullptr;
+    }
+    if (m) {
+        libvlc_media_release(m);
+        m = nullptr;
+    }
     if (libvlc) {
         libvlc_release(libvlc);
         libvlc = nullptr;
@@ -257,6 +272,13 @@ static IVideoRenderer* CreateRenderer(VideoRendererType type)
 int VLC_VIDEO::Play(const char* filename, HWND attachWindow, void* externalDevice,
                     int aspectW, int aspectH, VideoRendererType rendererType)
 {
+    std::lock_guard<std::mutex> playLock(playMutex);
+
+    if (!filename || !filename[0]) {
+        DebugPrint("No video filename specified.\n");
+        return EXIT_FAILURE;
+    }
+
     if (!libvlc) {
         DebugPrint("LibVLC not initialized, skipping video: %s\n", filename);
         return EXIT_FAILURE;
@@ -295,7 +317,13 @@ int VLC_VIDEO::Play(const char* filename, HWND attachWindow, void* externalDevic
         int baseH = (wndH < 720) ? wndH : 720;
         if (baseH < 1) baseH = 1;
         if (baseH > 1080) baseH = 1080;
-        videoWidth = baseH * aspectW / aspectH;
+        __int64 numerator = (__int64)baseH * aspectW;
+        __int64 denominator = aspectH;
+        if (numerator > 32768LL * denominator)
+            numerator = 32768LL * denominator;
+        videoWidth = (int)(numerator / denominator);
+        if (videoWidth < 1)
+            videoWidth = 1;
         videoHeight = baseH;
     } else {
         videoWidth = wndW;
@@ -319,7 +347,6 @@ int VLC_VIDEO::Play(const char* filename, HWND attachWindow, void* externalDevic
     context.renderer = renderer;
     context.width = videoWidth;
     context.height = videoHeight;
-    context.pixelBuffer = new unsigned char[videoWidth * videoHeight * 4]();
     context.hwnd = attachWindow;
     context.ownsDevice = ownsDevice;
     context.needsReset = false;
@@ -327,6 +354,7 @@ int VLC_VIDEO::Play(const char* filename, HWND attachWindow, void* externalDevic
     context.aspectH = aspectH;
     context.frameReady = 0;
     context.resizing = 0;
+    context.stopRequested = 0;
     InitializeCriticalSection(&context.cs);
 
     if (ownsWindow) {
@@ -359,6 +387,19 @@ int VLC_VIDEO::Play(const char* filename, HWND attachWindow, void* externalDevic
         if (ownsWindow && window) { DestroyWindow(window); window = nullptr; }
         ShowCursor(TRUE);
     };
+
+    size_t pixelCount = (size_t)videoWidth * (size_t)videoHeight;
+    if (pixelCount > ((size_t)-1) / 4) {
+        DebugPrint("Video frame dimensions are too large.\n");
+        cleanup();
+        return EXIT_FAILURE;
+    }
+    context.pixelBuffer = new (std::nothrow) unsigned char[pixelCount * 4]();
+    if (!context.pixelBuffer) {
+        DebugPrint("Failed to allocate video frame buffer.\n");
+        cleanup();
+        return EXIT_FAILURE;
+    }
 
     if (!renderer->CreateRenderTarget(videoWidth, videoHeight)) {
         cleanup();
@@ -437,6 +478,9 @@ int VLC_VIDEO::Play(const char* filename, HWND attachWindow, void* externalDevic
 
     MSG msg;
     while (!vlcdone) {
+        if (InterlockedCompareExchange(&context.stopRequested, 0, 0))
+            vlcdone = true;
+
         if (libvlc_media_player_get_state(mp) == libvlc_Ended)
             vlcdone = true;
 
@@ -476,7 +520,7 @@ int VLC_VIDEO::Play(const char* filename, HWND attachWindow, void* externalDevic
             RenderDeferredFrame(&context);
         }
 
-        Sleep(ownsDevice ? 100 : 1);
+        Sleep(ownsDevice ? 16 : 2);
     }
 
     libvlc_media_player_stop(mp);

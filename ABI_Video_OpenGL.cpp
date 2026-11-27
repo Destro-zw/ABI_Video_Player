@@ -179,7 +179,8 @@ bool OpenGLVideoRenderer::InitGLContext(HWND hwnd, int width, int height)
         return false;
     }
 
-    // Create a 4.3 Core profile context (falls back to 3.2, then legacy)
+    // Create a 4.3 Core profile context, then fall back to 3.3.
+    // 3.3 is the minimum supported context for the GLSL shaders used here.
     if (GLAD_WGL_ARB_create_context) {
         int attribs43[] = {
             WGL_CONTEXT_MAJOR_VERSION_ARB, 4,
@@ -190,20 +191,14 @@ bool OpenGLVideoRenderer::InitGLContext(HWND hwnd, int width, int height)
         m_hglrc = wglCreateContextAttribsARB(m_hdc, nullptr, attribs43);
 
         if (!m_hglrc) {
-            // Fall back to 3.2 Core
-            int attribs32[] = {
+            int attribs33[] = {
                 WGL_CONTEXT_MAJOR_VERSION_ARB, 3,
-                WGL_CONTEXT_MINOR_VERSION_ARB, 2,
+                WGL_CONTEXT_MINOR_VERSION_ARB, 3,
                 WGL_CONTEXT_PROFILE_MASK_ARB,  WGL_CONTEXT_CORE_PROFILE_BIT_ARB,
                 0
             };
-            m_hglrc = wglCreateContextAttribsARB(m_hdc, nullptr, attribs32);
+            m_hglrc = wglCreateContextAttribsARB(m_hdc, nullptr, attribs33);
         }
-    }
-
-    if (!m_hglrc) {
-        OutputDebugStringA("Failed to create OpenGL core context; falling back to legacy\n");
-        m_hglrc = wglCreateContext(m_hdc);
     }
 
     wglMakeCurrent(nullptr, nullptr);
