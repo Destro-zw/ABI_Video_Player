@@ -160,11 +160,20 @@ else()
 endif()
 add_custom_target(ABI_VLC_Runtime_Copy ALL
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
-        ${CMAKE_BINARY_DIR}/libvlc_bin/libvlc.dll ${ABI_VLC_RUNTIME_DIR}
+        "${CMAKE_BINARY_DIR}/libvlc_bin/libvlc.dll" "${ABI_VLC_RUNTIME_DIR}"
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
-        ${CMAKE_BINARY_DIR}/libvlc_bin/libvlccore.dll ${ABI_VLC_RUNTIME_DIR}
+        "${CMAKE_BINARY_DIR}/libvlc_bin/libvlccore.dll" "${ABI_VLC_RUNTIME_DIR}"
     COMMAND ${CMAKE_COMMAND} -E copy_directory
-        ${CMAKE_BINARY_DIR}/libvlc_bin/plugins ${ABI_VLC_RUNTIME_DIR}/plugins
+        "${CMAKE_BINARY_DIR}/libvlc_bin/plugins" "${ABI_VLC_RUNTIME_DIR}/plugins"
     COMMENT "Copying libVLC runtime (libvlc.dll, libvlccore.dll, plugins)"
-    VERBATIM
 )
+
+if(ABI_VIDEO_AS_DLL)
+    add_custom_command(TARGET ABI_VLC_Runtime_Copy POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "$<TARGET_FILE:ABI_Video_Player>" "${ABI_VLC_RUNTIME_DIR}"
+        COMMENT "Copying ABI_Video_Player.dll"
+    )
+    add_dependencies(ABI_VLC_Runtime_Copy ABI_Video_Player)
+endif()
+
