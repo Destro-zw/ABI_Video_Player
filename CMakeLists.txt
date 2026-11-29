@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.15 FATAL_ERROR)
+﻿cmake_minimum_required(VERSION 3.15 FATAL_ERROR)
 project(ABI_Video_Player LANGUAGES CXX)
 
 # ---------------------------------------------------------------------------
@@ -10,7 +10,7 @@ project(ABI_Video_Player LANGUAGES CXX)
 option(ABI_VIDEO_RENDERER_DX9    "Enable the DirectX 9 renderer"                          ON)
 option(ABI_VIDEO_RENDERER_OPENGL "Enable the OpenGL renderer (requires Python + glad2)"  OFF)
 option(ABI_VIDEO_ZIP_PACKAGE     "Enable PhysFS .zip package support"                     ON)
-option(ABI_VIDEO_AS_DLL          "Build as a shared library (DLL) instead of static"      OFF)
+option(ABI_VIDEO_AS_DLL          "Build as a shared library (DLL) instead of static"      ON)
 
 if(NOT ABI_VIDEO_RENDERER_DX9 AND NOT ABI_VIDEO_RENDERER_OPENGL)
     message(FATAL_ERROR "At least one renderer must be enabled (ABI_VIDEO_RENDERER_DX9 or ABI_VIDEO_RENDERER_OPENGL)")
@@ -145,3 +145,26 @@ message(STATUS "  DX9 renderer:      ${ABI_VIDEO_RENDERER_DX9}")
 message(STATUS "  OpenGL renderer:   ${ABI_VIDEO_RENDERER_OPENGL}")
 message(STATUS "  ZIP package:       ${ABI_VIDEO_ZIP_PACKAGE}")
 message(STATUS "  Build as DLL:      ${ABI_VIDEO_AS_DLL}")
+
+# ---------------------------------------------------------------------------
+
+# Copy the libVLC runtime files (libvlc.dll, libvlccore.dll, plugins) to the
+# runtime output directory after each build, so executables that link
+# ABI_Video_Player can find them at runtime. Handles multi-config generators
+# (Visual Studio) where binaries live in a per-configuration subdirectory.
+# ---------------------------------------------------------------------------
+if(DEFINED CMAKE_RUNTIME_OUTPUT_DIRECTORY AND CMAKE_RUNTIME_OUTPUT_DIRECTORY)
+    set(ABI_VLC_RUNTIME_DIR ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/$<CONFIG>)
+else()
+    set(ABI_VLC_RUNTIME_DIR ${CMAKE_CURRENT_BINARY_DIR})
+endif()
+add_custom_target(ABI_VLC_Runtime_Copy ALL
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        ${CMAKE_BINARY_DIR}/libvlc_bin/libvlc.dll ${ABI_VLC_RUNTIME_DIR}
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        ${CMAKE_BINARY_DIR}/libvlc_bin/libvlccore.dll ${ABI_VLC_RUNTIME_DIR}
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+        ${CMAKE_BINARY_DIR}/libvlc_bin/plugins ${ABI_VLC_RUNTIME_DIR}/plugins
+    COMMENT "Copying libVLC runtime (libvlc.dll, libvlccore.dll, plugins)"
+    VERBATIM
+)
